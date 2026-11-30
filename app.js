@@ -38,7 +38,7 @@ flow.insertAdjacentHTML('beforeend', featured.map((p, i) => `
   <article class="poster" data-idx="${i}" style="--i:${i}">
     <div class="p-bar"><i></i><i></i><i></i><span class="p-url" dir="ltr">${esc(p.live ? p.live.replace(/^https?:\/\//, '') : 'private')}</span></div>
     <div class="p-shot" style="--ar:${p.ar}">
-      <img src="${esc(p.img)}" alt="واجهة ${esc(p.title)}" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" />
+      <img src="${esc(artFor(p))}" alt="واجهة ${esc(p.title)}" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async" />
       <span class="p-sheen" aria-hidden="true"></span>
     </div>
     <div class="p-veil"></div>
@@ -342,24 +342,36 @@ filtersEl.innerHTML = CATS.map((c) => `
           aria-selected="${c.id === 'all'}">${esc(c.label)}<span class="n">${catCount(c.id)}</span></button>
 `).join('')
 
+
+/* غلاف تلقائي للمشاريع اللي مالهاش لقطة شاشة */
+function artFor(p) {
+  if (p.img) return p.img
+  let h = 0
+  for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  const hue = h % 360
+  const t = String(p.title).replace(/[<>&"]/g, '')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},62%,24%)"/><stop offset="1" stop-color="hsl(${(hue + 50) % 360},70%,12%)"/></linearGradient></defs><rect width="1280" height="720" fill="url(#g)"/><circle cx="1060" cy="140" r="230" fill="hsl(${hue},80%,60%)" opacity=".16"/><circle cx="180" cy="640" r="260" fill="hsl(${(hue + 50) % 360},80%,60%)" opacity=".12"/><text x="640" y="395" font-family="system-ui,sans-serif" font-size="96" font-weight="700" fill="#fff" text-anchor="middle">${t}</text></svg>`
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+}
+
 function cardHTML(p) {
   const live = p.live
     ? `<a class="wc-live" href="${esc(p.live)}" target="_blank" rel="noopener">${ICON_EXT} زيارة</a>`
     : `<span class="wc-none">مش منشور</span>`
   const repo = p.repo
     ? `<a class="wc-repo" href="${esc(p.repo)}" target="_blank" rel="noopener">${ICON_REPO} الكود</a>`
-    : `<span class="wc-none">كود خاص</span>`
+    : ''
   return `
   <article class="wcard" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="تفاصيل ${esc(p.title)}">
     <div class="wc-shot">
-      <img src="${esc(p.img)}" alt="واجهة ${esc(p.title)}" loading="lazy" decoding="async" />
+      <img src="${esc(artFor(p))}" alt="واجهة ${esc(p.title)}" loading="lazy" decoding="async" />
       <span class="wc-badge${p.private ? ' priv' : ''}">${esc(p.kind)}</span>
-      ${p.live ? '<span class="wc-live-tag">لقطة حية</span>' : ''}
+      ${p.live && p.img ? '<span class="wc-live-tag">لقطة حية</span>' : ''}
     </div>
     <div class="wc-body">
       <div class="wc-top">
         <h3>${esc(p.title)}</h3>
-        <span class="wc-year" dir="ltr">${esc(p.year)}</span>
+        ${p.year ? `<span class="wc-year" dir="ltr">${esc(p.year)}</span>` : ''}
       </div>
       <p>${esc(p.desc)}</p>
       <div class="wc-tech">${p.tech.map((t) => `<span dir="ltr">${esc(t)}</span>`).join('')}</div>
@@ -377,7 +389,7 @@ function matches(p) {
 
 function sortList(list) {
   const out = [...list]
-  if (sortBy === 'new') out.sort((a, b) => b.year.localeCompare(a.year) || a.title.localeCompare(b.title, 'ar'))
+  if (sortBy === 'new') out.sort((a, b) => (b.year || '').localeCompare(a.year || '') || a.title.localeCompare(b.title, 'ar'))
   else if (sortBy === 'az') out.sort((a, b) => a.title.localeCompare(b.title, 'ar'))
   else out.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0))
   return out
@@ -663,7 +675,7 @@ if (pdEl) {
 
   const openPd = (p) => {
     lastFocus = document.activeElement
-    pdImg.src = p.img
+    pdImg.src = artFor(p)
     pdImg.alt = `واجهة ${p.title}`
     pdKind.textContent = p.kind
     pdTitle.textContent = p.title
@@ -677,7 +689,7 @@ if (pdEl) {
         : `<span class="none">مش منشور</span>`,
       p.repo
         ? `<a class="ghost" href="${esc(p.repo)}" target="_blank" rel="noopener">${ICON_REPO} الكود</a>`
-        : `<span class="none">كود خاص</span>`,
+        : '',
     ].join('')
     pdEl.hidden = false
     document.body.classList.add('pd-open')
